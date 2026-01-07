@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WASH PIBBLE'S BODY</title>
+
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: #eef6ff;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        /* START SCREEN */
+        #startScreen {
+            position: fixed;
+            inset: 0;
+            background-image: url("pibble drawing.png");
+            background-repeat: repeat;
+            background-position: top left;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+        }
+
+        #startScreen button {
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: 'Lucida Sans Unicode';
+            background-color: #c3effb;
+            cursor: pointer;
+        }
+
+        .subtitle {
+            color: #c3effb;
+        }
+
+        /* GAME SCREEN */
+        #game {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: none;
+        }
+
+        /* ROTATED BACKGROUND */
+        #game::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 100vh;
+            height: 100vw;
+
+            background-image: url("IMG_4113.jpg");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+
+            transform: translate(-50%, -50%) rotate(90deg);
+            z-index: -1;
+        }
+
+        /* EVENT SCREEN */
+        #eventScreen {
+            position: fixed;
+            inset: 0;
+            background: black;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+
+        }
+
+        #eventScreen img{
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+        }
+
+        @keyframes shake {
+            0% {transform: translate(0);}
+            25% {transform: translate(5px, 5px);}
+            50% {transform: translate(-5px, -5px);}
+            75% {transform: translate(5px, -5px);}
+            100% {transform: translate(0);}
+        }
+
+        .shake {
+            animation: shake 0.2s infinite;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- START SCREEN -->
+<div id="startScreen">
+    <h1>&#x1f9fc; WASH PIBBLE</h1>
+    <p class="subtitle">Click pibble before time runs out!</p>
+    <button onclick="startGame()">Start Game</button>
+</div>
+
+<!-- GAME -->
+<div id="game">
+    <h1>WASH PIBBLE'S BODY</h1>
+    <h2>Score: <span id="score">0</span></h2>
+    <h2>Time Left: <span id="time">5</span></h2>
+    <h3>High Score: <span id="highscore">0</span></h3>
+
+    <img id="pibble" src="download.jpg"
+         style="width:60px;height:60px;position:absolute;cursor:pointer;">
+
+    <h1 id="gameover" style="display:none;color:red;">
+        YOU FAILED &#x1F62D;<br><br>
+        Score: <span id="finalScore"></span><br>
+        Time Survived: <span id="timeSurvived"></span>s<br>
+        Accuracy: <span id="accuracy"></span>%<br>
+        High Score: <span id="finalHigh"></span><br><br>
+        <button onclick="restartGame()">Restart</button>
+    </h1>
+
+    <audio id="clickSound" src="click.mp3"></audio>
+    <audio id="failSound" src="fail.mp3"></audio>
+</div>
+
+<div id="eventScreen">
+    <img src="scp-067.png">
+     <audio id="eventSound" src="67-kid.mp3" ></audio>
+</div>
+
+<script>
+let score = 0;
+let timeLeft = 5;
+let timer;
+let evilMode = false;
+let clicks = 0;
+let startTime;
+let eventTriggered = false;
+
+const pibble = document.getElementById("pibble");
+const scoreText = document.getElementById("score");
+const timeText = document.getElementById("time");
+const highscoreText = document.getElementById("highscore");
+const gameOverText = document.getElementById("gameover");
+
+const clickSound = document.getElementById("clickSound");
+const failSound = document.getElementById("failSound");
+
+let highScore = localStorage.getItem("highScore") || 0;
+highscoreText.textContent = highScore;
+
+function startGame() {
+    document.getElementById("startScreen").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    document.body.style.cursor = "url('sponge.png') 16 16, auto";
+
+    startTime = Date.now();
+    movePibble();
+    startTimer();
+}
+
+function movePibble() {
+    const x = Math.random() * (window.innerWidth - 60);
+    const y = Math.random() * (window.innerHeight - 60);
+    pibble.style.left = x + "px";
+    pibble.style.top = y + "px";
+}
+
+function getTimeLimit() {
+    if (evilMode) return 1;
+    if (score >= 80) return 1;
+    if (score >= 60) return 2;
+    if (score >= 40) return 3;
+    if (score >= 20) return 4;
+    return 5;
+}
+
+function startTimer() {
+    clearInterval(timer);
+    timer = setInterval(() => {
+        timeLeft--;
+        timeText.textContent = timeLeft;
+        if (timeLeft <= 0) endGame();
+    }, 1000);
+}
+
+function triggerSpecialEvent() {
+    eventTriggered = true;
+    clearInterval(timer);
+
+    const screen = document.getElementById("eventScreen");
+    const sound = document.getElementById("eventSound");
+
+    screen.style.display = "flex";
+    sound.currentTime = 0;
+    sound.play();
+
+    sound.onended = () => {
+        screen.style.display = "none";
+        startTimer();
+    };
+}
+
+pibble.onclick = () => {
+    clickSound.currentTime = 0;
+    clickSound.play();
+
+    clicks++;
+    score++;
+    scoreText.textContent = score;
+
+    if (score === 67 && !eventTriggered) {
+        triggerSpecialEvent();
+        return;
+    }
+
+    if (score === 100 && !evilMode) {
+        activateEvilMode();
+    }
+
+    timeLeft = getTimeLimit();
+    timeText.textContent = timeLeft;
+
+    movePibble();
+    startTimer();
+};
+
+
+function endGame() {
+    clearInterval(timer);
+    failSound.play();
+
+    const timeSurvived = Math.floor((Date.now() - startTime) / 1000);
+    const accuracy = clicks ? Math.round((score / clicks) * 100) : 0;
+
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("timeSurvived").textContent = timeSurvived;
+    document.getElementById("accuracy").textContent = accuracy;
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("highScore", highScore);
+    }
+
+    document.getElementById("finalHigh").textContent = highScore;
+
+    pibble.style.display = "none";
+    gameOverText.style.display = "block";
+}
+
+function activateEvilMode() {
+    evilMode = true;
+    document.body.style.background = "#300";
+    document.body.style.color = "white";
+    document.body.classList.add("shake");
+    alert("😈 EVIL MODE ACTIVATED 😈");
+}
+
+function restartGame() {
+    location.reload();
+}
+</script>
+
+</body>
+</html>
+
